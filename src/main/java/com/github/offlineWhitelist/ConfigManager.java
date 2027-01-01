@@ -5,6 +5,9 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static com.github.offlineWhitelist.OfflineWhitelist.plugin;
@@ -37,6 +40,16 @@ public class ConfigManager {
         //读取语言文件
         File file = new File(plugin.getDataFolder(), "message.yml");
         FileConfiguration messageConfig = YamlConfiguration.loadConfiguration(file);
+        //旧版语言文件缺少新增的键时，用 jar 内置的 message.yml 兜底，
+        //避免 getString 返回 null 后在 MessageFormat 等处抛 NPE（见 issue #6）
+        try (InputStream defaultMessage = plugin.getResource("message.yml")) {
+            if (defaultMessage != null) {
+                messageConfig.setDefaults(YamlConfiguration.loadConfiguration(
+                        new InputStreamReader(defaultMessage, StandardCharsets.UTF_8)));
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("加载内置语言文件失败: " + e.getMessage());
+        }
 
         NO_PERMISSION_MESSAGE = ChatColor.RED+messageConfig.getString("no-permission-message");
         RELOAD_CONFIG_MESSAGE = messageConfig.getString("reload-config-message");
